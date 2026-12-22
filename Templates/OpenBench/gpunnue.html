@@ -66,7 +66,7 @@
                     <small>{{ latest_accepted.sha256|slice:":12" }} · round {{ latest_accepted.round }}</small>
                 {% else %}
                     <strong>—</strong>
-                    <small>No accepted candidate yet</small>
+                    <small>No accepted net yet</small>
                 {% endif %}
             </div>
         </section>
@@ -125,7 +125,7 @@
                         </table>
                     </div>
                 {% else %}
-                    <p class="gp-empty">No workers have connected yet. Run <code>gpunnue worker --server {{ gpunnue_http_url }}</code> to donate compute.</p>
+                    <p class="gp-empty">No workers have connected yet. Run <code>gpunnue worker --server {{ request.scheme }}://{{ request.get_host }}</code> to donate compute.</p>
                 {% endif %}
             </section>
 
@@ -393,7 +393,7 @@
         </header>
         <div class="gp-config-grid">
             <div><span>IPC socket</span><code>{{ gpunnue_socket }}</code></div>
-            <div><span>Worker HTTP API</span><code>{{ gpunnue_http_url }}</code></div>
+            <div><span>Worker HTTP API</span><code>{{ request.scheme }}://{{ request.get_host }}/api/v1/</code></div>
             <div><span>Engine</span><code>{{ engine_name }}</code></div>
             <div><span>Evaluation test</span><code>{{ gpunnue_config.dev_branch|default:"stable" }} vs {{ gpunnue_config.base_branch|default:"stable" }}</code></div>
             <div><span>Time control</span><code>{{ gpunnue_config.time_control|default:"10.0+0.1" }}</code></div>
