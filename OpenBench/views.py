@@ -1220,6 +1220,7 @@ def gpunnue(request):
     return render(request, 'gpunnue.html', {
         'gpunnue_config' : cfg,
         'gpunnue_http_url' : http_url,
+        'gpunnue_public_url' : os.environ.get('GPUNNUE_PUBLIC_URL', 'https://8chess.dpdns.org').rstrip('/'),
         'gpunnue_socket' : cfg.get('socket', '/tmp/gpunnue-ipc.sock'),
         'coordinator' : coordinator,
         'coordinator_error' : coordinator_error,
