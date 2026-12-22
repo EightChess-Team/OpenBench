@@ -58,19 +58,21 @@
             max-width: 100%;
         }
 
-        /* Trim the wide right-aligned label gutter on the left */
-        #content .form .row label {
-            width: 112px;
-            min-width: 112px;
-            margin-right: 0.5rem;
-            text-align: center;
-            font-size: 15px;
+        #content form > .form {
+            max-width: 860px;
+        }
+
+        /* Keep paired engine / time-control selects wide enough for their labels */
+        #content .form .row select.mw-20 {
+            flex: 0 0 190px;
+            width: 190px;
+            max-width: 190px;
         }
 
         /* Dividing lines between filter groups */
         #content .form hr {
             border: none;
-            border-top: 1px solid var(--color3);
+            border-top: 1px solid var(--line);
             margin: 1rem 0;
         }
 

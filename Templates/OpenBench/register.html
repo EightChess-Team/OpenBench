@@ -2,25 +2,37 @@
 
 {% block content %}
 
-    <form id="registerForm" method="POST" action="/register/">
-        {% csrf_token %}
-        <div class="form">
-            <div class="col">
-                <div class="row">
-                    <label>Username</label><input name="username">
-                </div>
-                <div class="row">
-                    <label>Password</label><input type="password" name="password1">
-                </div>
-                <div class="row">
-                    <label>Password</label><input type="password" name="password2">
-                </div>
-                <div class="row">
-                    <label>Email</label><input name="email">
-                </div>
-                <input class="anchorbutton btn-blue w-100" type="submit" name="submit" value="Create User">
-            </div>
+    <div class="ob-auth">
+        <div class="ob-auth-head">
+            <p class="ob-eyebrow">8Chess testing</p>
+            <h1>Create account</h1>
+            <p>Register to run and follow engine tests.</p>
         </div>
-    </form>
+
+        <form id="registerForm" method="POST" action="/register/">
+            {% csrf_token %}
+            <div class="form">
+                <div class="col">
+                    <div class="row">
+                        <label for="reg-username">Username</label>
+                        <input id="reg-username" name="username" autocomplete="username" required>
+                    </div>
+                    <div class="row">
+                        <label for="reg-password1">Password</label>
+                        <input id="reg-password1" type="password" name="password1" autocomplete="new-password" required>
+                    </div>
+                    <div class="row">
+                        <label for="reg-password2">Confirm</label>
+                        <input id="reg-password2" type="password" name="password2" autocomplete="new-password" required>
+                    </div>
+                    <div class="row">
+                        <label for="reg-email">Email</label>
+                        <input id="reg-email" type="email" name="email" autocomplete="email">
+                    </div>
+                    <input class="anchorbutton btn-blue w-100" type="submit" name="submit" value="Create User">
+                </div>
+            </div>
+        </form>
+    </div>
 
 {% endblock %}

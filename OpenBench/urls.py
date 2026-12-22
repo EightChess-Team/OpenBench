@@ -56,6 +56,9 @@ urlpatterns = [
     path(r'networks/<str:engine>/<str:action>/<str:name>/', views.networks),
     path(r'newNetwork/', views.network_form),
 
+    # Distributed training status
+    path(r'gpunnue/', views.gpunnue),
+
     # Links for viewing and managing the Server's configuration
     path(r'manage/', views.manage),
     path(r'manage/books/', views.manage_books),

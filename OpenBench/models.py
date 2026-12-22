@@ -417,3 +417,39 @@ class SPSAParameter(Model):
 
     c_value   = FloatField() # Constants pre-computed for speed
     a_value   = FloatField()
+
+class GpunnueBinpack(Model):
+
+    name      = CharField(max_length=128)
+    sha256    = CharField(max_length=64, unique=True)
+    filename  = CharField(max_length=255)
+    size      = BigIntegerField(default=0)
+    chunks    = IntegerField(default=0)
+    active    = BooleanField(default=True)
+    offered   = BooleanField(default=False)
+    source    = JSONField(default=dict, blank=True)
+    created   = DateTimeField(auto_now_add=True)
+    updated   = DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return '%s (%s)' % (self.name, self.sha256[:12])
+
+class GpunnueRound(Model):
+
+    proposal_id   = CharField(max_length=128, unique=True)
+    round_number  = IntegerField(default=0)
+    full_sha256   = CharField(max_length=64)
+    network_sha   = CharField(max_length=8, blank=True)
+    network_name  = CharField(max_length=64, blank=True)
+    size          = BigIntegerField(default=0)
+    arch          = JSONField(default=dict, blank=True)
+    path          = CharField(max_length=1024, blank=True)
+    status        = CharField(max_length=24, default='pending')
+    test_id       = IntegerField(default=0)
+    verdict_reason = CharField(max_length=1024, blank=True)
+    metrics       = JSONField(default=dict, blank=True)
+    created       = DateTimeField(auto_now_add=True)
+    updated       = DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return 'round %s (%s)' % (self.round_number, self.status)

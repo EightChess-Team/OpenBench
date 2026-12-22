@@ -1,0 +1,404 @@
+{% extends "OpenBench/base.html" %}
+
+{% load static %}
+
+{% block title %}GPUNNUE · Distributed NNUE training{% endblock %}
+
+{% block content %}
+
+    <section class="ob-intro gp-intro">
+        <div class="ob-intro-copy">
+            <p class="ob-eyebrow">Distributed NNUE training</p>
+            <h1>GPUNNUE</h1>
+            <p>
+                Volunteer GPUs and CPUs train 8Chess networks on OpenBench binpacks.
+                Each binpack is sharded separately across active workers; finished nets
+                return to OpenBench for evaluation over
+                <code>openbench-gpunnue-ipc</code>.
+            </p>
+        </div>
+        <div class="ob-intro-actions">
+            <a class="ob-btn ob-btn-primary" href="https://github.com/EightChess-Team/GPUNNUE" target="_blank" rel="noopener">
+                <i class="fa-brands fa-github"></i> GPUNNUE source
+            </a>
+            <a class="ob-btn" href="/networks/{{ engine_name }}/">
+                <i class="fa-solid fa-circle-nodes"></i> {{ engine_name }} networks
+            </a>
+        </div>
+    </section>
+
+    {% if coordinator %}
+        <section class="gp-stat-grid">
+            <div class="gp-stat gp-stat-ok">
+                <span class="gp-stat-label">Coordinator</span>
+                <strong>Online</strong>
+                <small>{{ gpunnue_http_url }}</small>
+            </div>
+            <div class="gp-stat">
+                <span class="gp-stat-label">Active workers</span>
+                <strong>{{ active_workers }}</strong>
+                <small>{{ coordinator.workers|length }} registered</small>
+            </div>
+            <div class="gp-stat">
+                <span class="gp-stat-label">Training round</span>
+                <strong>{{ coordinator.round }}</strong>
+                <small>{{ coordinator.current_round_jobs|length }} open job{{ coordinator.current_round_jobs|length|pluralize }}</small>
+            </div>
+            <div class="gp-stat">
+                <span class="gp-stat-label">Binpacks</span>
+                <strong>{{ coordinator.binpacks|length }}</strong>
+                <small>state v{{ coordinator.state_version }}</small>
+            </div>
+            <div class="gp-stat {% if pending_proposal %}gp-stat-wait{% endif %}">
+                <span class="gp-stat-label">Awaiting verdict</span>
+                {% if pending_proposal %}
+                    <strong>{{ pending_proposal.proposal_id }}</strong>
+                    <small>round {{ pending_proposal.round }}</small>
+                {% else %}
+                    <strong>None</strong>
+                    <small>{% if coordinator.awaiting_newer %}Waiting for newer binpacks{% else %}Ready for next round{% endif %}</small>
+                {% endif %}
+            </div>
+            <div class="gp-stat gp-stat-accent">
+                <span class="gp-stat-label">Latest accepted</span>
+                {% if latest_accepted %}
+                    <strong>{{ latest_accepted.proposal_id }}</strong>
+                    <small>{{ latest_accepted.sha256|slice:":12" }} · round {{ latest_accepted.round }}</small>
+                {% else %}
+                    <strong>—</strong>
+                    <small>No accepted candidate yet</small>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if coordinator.awaiting_newer %}
+            <div class="gp-notice">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>
+                    The last candidate was rejected (<code>bad_net</code>). GPUNNUE rolled back
+                    and asked OpenBench for binpacks containing newer data.
+                </span>
+            </div>
+        {% endif %}
+
+        <div class="gp-columns">
+            <section class="gp-panel">
+                <header class="gp-panel-head">
+                    <div>
+                        <p class="ob-eyebrow">Donated compute</p>
+                        <h2>Workers</h2>
+                    </div>
+                    <span class="gp-pill">{{ active_workers }} active</span>
+                </header>
+                {% if coordinator.workers %}
+                    <div class="gp-table-wrap">
+                        <table class="hoverable gp-table">
+                            <tr class="table-header">
+                                <th>Worker</th>
+                                <th>User</th>
+                                <th>Backend</th>
+                                <th>Weight</th>
+                                <th>Jobs</th>
+                                <th>Status</th>
+                            </tr>
+                            {% for worker in coordinator.workers %}
+                                <tr>
+                                    <td><code>{{ worker.worker_id }}</code></td>
+                                    <td>{{ worker.user }}</td>
+                                    <td>
+                                        <span class="gp-chip">{{ worker.profile.backend|default:"cpu" }}</span>
+                                        {% if worker.profile.vram_mb %}
+                                            <small>{{ worker.profile.vram_mb }} MB</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ worker.weight }}</td>
+                                    <td>{{ worker.jobs_completed|default:"0" }} done{% if worker.jobs_failed %} · {{ worker.jobs_failed }} failed{% endif %}</td>
+                                    <td>
+                                        {% if worker.is_active %}
+                                            <span class="gp-status gp-status-good">{{ worker.status|default:"idle" }}</span>
+                                        {% else %}
+                                            <span class="gp-status gp-status-muted">inactive</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="gp-empty">No workers have connected yet. Run <code>gpunnue worker --server {{ gpunnue_http_url }}</code> to donate compute.</p>
+                {% endif %}
+            </section>
+
+            <section class="gp-panel">
+                <header class="gp-panel-head">
+                    <div>
+                        <p class="ob-eyebrow">BulletFormat input</p>
+                        <h2>Live binpacks</h2>
+                    </div>
+                    <span class="gp-pill">{{ coordinator.binpacks|length }} registered</span>
+                </header>
+                {% if coordinator.binpacks %}
+                    <div class="gp-table-wrap">
+                        <table class="hoverable gp-table">
+                            <tr class="table-header">
+                                <th>Name</th>
+                                <th>Chunks</th>
+                                <th>Size</th>
+                                <th>Bad nets</th>
+                                <th>Active</th>
+                            </tr>
+                            {% for binpack in coordinator.binpacks %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ binpack.name }}</strong><br>
+                                        <code>{{ binpack.sha256|slice:":16" }}</code>
+                                    </td>
+                                    <td>{{ binpack.chunks }}</td>
+                                    <td>{{ binpack.size|filesizeformat }}</td>
+                                    <td>{{ binpack.bad_net_count|default:"0" }}</td>
+                                    <td>
+                                        {% if binpack.active %}
+                                            <span class="gp-status gp-status-good">yes</span>
+                                        {% else %}
+                                            <span class="gp-status gp-status-muted">retracted</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="gp-empty">No binpacks registered in this coordinator session yet.</p>
+                {% endif %}
+            </section>
+        </div>
+
+        <section class="gp-panel">
+            <header class="gp-panel-head">
+                <div>
+                    <p class="ob-eyebrow">Current round</p>
+                    <h2>Open &amp; recent jobs</h2>
+                </div>
+                <span class="gp-pill">{{ coordinator.current_round_jobs|length }} open</span>
+            </header>
+            {% if coordinator.current_round_jobs or coordinator.recent_jobs %}
+                {% if coordinator.current_round_jobs %}
+                    <div class="gp-table-wrap">
+                        <table class="hoverable gp-table">
+                            <tr class="table-header">
+                                <th>Job</th>
+                                <th>Worker</th>
+                                <th>Binpack</th>
+                                <th>Shard</th>
+                                <th>Chunks</th>
+                                <th>Status</th>
+                            </tr>
+                            {% for job in coordinator.current_round_jobs %}
+                                <tr>
+                                    <td><code>{{ job.job_id }}</code></td>
+                                    <td><code>{{ job.worker_id }}</code></td>
+                                    <td>{{ job.binpack_name }}</td>
+                                    <td>#{{ job.shard_index }}</td>
+                                    <td>{{ job.chunks|length }}</td>
+                                    <td><span class="gp-status gp-status-wait">{{ job.status }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                {% endif %}
+                {% if coordinator.recent_jobs %}
+                    <div class="gp-table-wrap gp-recent">
+                        <table class="hoverable gp-table">
+                            <tr class="table-header">
+                                <th>Recent job</th>
+                                <th>Round</th>
+                                <th>Worker</th>
+                                <th>Shard</th>
+                                <th>Status</th>
+                            </tr>
+                            {% for job in coordinator.recent_jobs reversed %}
+                                {% if forloop.counter <= 12 %}
+                                    <tr>
+                                        <td><code>{{ job.job_id }}</code></td>
+                                        <td>{{ job.round }}</td>
+                                        <td><code>{{ job.worker_id }}</code></td>
+                                        <td>#{{ job.shard_index }}</td>
+                                        <td>
+                                            {% if job.status == "completed" %}
+                                                <span class="gp-status gp-status-good">completed</span>
+                                            {% elif job.status == "failed" %}
+                                                <span class="gp-status gp-status-bad">failed</span>
+                                            {% else %}
+                                                <span class="gp-status gp-status-wait">{{ job.status }}</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            {% endfor %}
+                        </table>
+                    </div>
+                {% endif %}
+            {% else %}
+                <p class="gp-empty">No training jobs yet. Jobs appear once at least one active worker and one binpack are available.</p>
+            {% endif %}
+        </section>
+
+        <section class="gp-panel">
+            <header class="gp-panel-head">
+                <div>
+                    <p class="ob-eyebrow">Closed evaluation loop</p>
+                    <h2>Proposals &amp; verdicts</h2>
+                </div>
+                <span class="gp-pill">{{ rounds|length }} proposal{{ rounds|length|pluralize }}</span>
+            </header>
+            {% if rounds %}
+                <div class="gp-table-wrap">
+                    <table class="hoverable gp-table">
+                        <tr class="table-header">
+                            <th>Proposal</th>
+                            <th>Round</th>
+                            <th>Network</th>
+                            <th>Status</th>
+                            <th>Evaluation</th>
+                            <th>Reason</th>
+                            <th>Created</th>
+                        </tr>
+                        {% for round in rounds %}
+                            <tr>
+                                <td><code>{{ round.proposal_id }}</code></td>
+                                <td>{{ round.round_number }}</td>
+                                <td>
+                                    {% if round.network_sha %}
+                                        <a href="/networks/{{ engine_name }}/">{{ round.network_name }}</a>
+                                        <br><code>{{ round.full_sha256|slice:":16" }}</code>
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    {% if round.status == "accepted" %}
+                                        <span class="gp-status gp-status-good">accepted</span>
+                                    {% elif round.status == "bad_net" %}
+                                        <span class="gp-status gp-status-bad">bad_net</span>
+                                    {% elif round.status == "evaluating" %}
+                                        <span class="gp-status gp-status-wait">evaluating</span>
+                                    {% else %}
+                                        <span class="gp-status gp-status-muted">{{ round.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if round.test_id %}
+                                        <a href="/test/{{ round.test_id }}/">Test #{{ round.test_id }}</a>
+                                        {% if round.metrics.games %}
+                                            <br><small>{{ round.metrics.games }} games{% if round.metrics.elo is not None %} · {{ round.metrics.elo }} cp{% endif %}</small>
+                                        {% endif %}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td class="gp-reason">{{ round.verdict_reason|default:"—" }}</td>
+                                <td>{{ round.created|date:"Y-m-d H:i" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+            {% else %}
+                <p class="gp-empty">No candidate networks have been proposed yet.</p>
+            {% endif %}
+        </section>
+
+        <div class="gp-columns">
+            <section class="gp-panel">
+                <header class="gp-panel-head">
+                    <div>
+                        <p class="ob-eyebrow">Recent output</p>
+                        <h2>{{ engine_name }} networks</h2>
+                    </div>
+                    <a class="gp-panel-link" href="/networks/{{ engine_name }}/">View all <i class="fa-solid fa-arrow-right"></i></a>
+                </header>
+                {% if networks %}
+                    <div class="gp-table-wrap">
+                        <table class="hoverable gp-table">
+                            <tr class="table-header">
+                                <th>Name</th>
+                                <th>Hash</th>
+                                <th>Default</th>
+                                <th>Created</th>
+                            </tr>
+                            {% for network in networks %}
+                                <tr>
+                                    <td>{{ network.name }}</td>
+                                    <td><code>{{ network.sha256 }}</code></td>
+                                    <td>{% if network.default %}<span class="gp-status gp-status-good">default</span>{% else %}<span class="gp-status gp-status-muted">no</span>{% endif %}</td>
+                                    <td>{{ network.created|date:"Y-m-d H:i" }}</td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="gp-empty">No {{ engine_name }} networks yet.</p>
+                {% endif %}
+            </section>
+
+            <section class="gp-panel">
+                <header class="gp-panel-head">
+                    <div>
+                        <p class="ob-eyebrow">Coordinator log</p>
+                        <h2>Recent events</h2>
+                    </div>
+                </header>
+                {% if coordinator.events %}
+                    <ul class="gp-timeline">
+                        {% for event in coordinator.events reversed %}
+                            {% if forloop.counter <= 14 %}
+                                <li>
+                                    <span class="gp-event-kind">{{ event.kind }}</span>
+                                    <span class="gp-event-body">
+                                        {% if event.worker_id %}<code>{{ event.worker_id }}</code>{% endif %}
+                                        {% if event.job_id %}<code>{{ event.job_id }}</code>{% endif %}
+                                        {% if event.proposal_id %}<code>{{ event.proposal_id }}</code>{% endif %}
+                                        {% if event.sha256 %} sha {{ event.sha256|slice:":12" }}{% endif %}
+                                        {% if event.name %} · {{ event.name }}{% endif %}
+                                        {% if event.round %} · round {{ event.round }}{% endif %}
+                                        {% if event.reason %} · {{ event.reason }}{% endif %}
+                                    </span>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="gp-empty">No coordinator events recorded yet.</p>
+                {% endif %}
+            </section>
+        </div>
+
+    {% else %}
+        <section class="gp-offline">
+            <div class="gp-offline-mark"><i class="fa-solid fa-plug-circle-xmark"></i></div>
+            <div>
+                <p class="ob-eyebrow">Coordinator unreachable</p>
+                <h2>GPUNNUE is not answering at {{ gpunnue_http_url }}</h2>
+                <p>
+                    The status API could not be reached. The IPC socket is
+                    <code>{{ gpunnue_socket }}</code>. Start the coordinator and
+                    OpenBench bridge services to resume distributed training.
+                </p>
+                <p class="gp-offline-detail"><code>{{ coordinator_error }}</code></p>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="gp-panel gp-config-panel">
+        <header class="gp-panel-head">
+            <div>
+                <p class="ob-eyebrow">Integration</p>
+                <h2>Bridge configuration</h2>
+            </div>
+        </header>
+        <div class="gp-config-grid">
+            <div><span>IPC socket</span><code>{{ gpunnue_socket }}</code></div>
+            <div><span>Worker HTTP API</span><code>{{ gpunnue_http_url }}</code></div>
+            <div><span>Engine</span><code>{{ engine_name }}</code></div>
+            <div><span>Evaluation test</span><code>{{ gpunnue_config.dev_branch|default:"stable" }} vs {{ gpunnue_config.base_branch|default:"stable" }}</code></div>
+            <div><span>Time control</span><code>{{ gpunnue_config.time_control|default:"10.0+0.1" }}</code></div>
+            <div><span>Auto default</span><code>{% if gpunnue_config.auto_default %}enabled{% else %}disabled{% endif %}</code></div>
+        </div>
+    </section>
+
+{% endblock %}

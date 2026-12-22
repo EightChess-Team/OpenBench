@@ -63,6 +63,13 @@ function set_engine(engine, target) {
 
 function change_engine(engine, target, type) {
 
+    // Fall back to the first configured engine if the profile default is unset
+    if (!engines[engine]) {
+        const available = Object.keys(engines);
+        if (!available.length) return;
+        engine = available[0];
+    }
+
     workload_type = type;
     set_engine(engine, target);
 

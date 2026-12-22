@@ -94,7 +94,7 @@ def render(request, template, content={}, always_allow=False, error=None, warnin
         request.session['error_message'] = error
 
     if warning:
-        request.session['warning_message'] = error
+        request.session['warning_message'] = warning
 
     if status:
         request.session['status_message'] = status
@@ -122,9 +122,21 @@ def redirect(request, destination, error=None, warning=None, status=None):
 def authenticate(request, requireEnabled=False):
 
     try:
-        user = django.contrib.auth.authenticate(
-            username = request.POST['username'],
-            password = request.POST['password'])
+        username = request.POST['username'].strip()
+        password = request.POST['password']
+
+        # Exact match first
+        user = django.contrib.auth.authenticate(username=username, password=password)
+
+        # Be forgiving of stray whitespace and username casing
+        if user is None:
+            clean_password = password.strip()
+            clean_username = username
+            if not User.objects.filter(username=clean_username).exists():
+                match = User.objects.filter(username__iexact=clean_username).first()
+                if match:
+                    clean_username = match.username
+            user = django.contrib.auth.authenticate(username=clean_username, password=clean_password)
 
         if requireEnabled:
             profile = OpenBench.models.Profile.objects.get(user=user)
@@ -178,7 +190,7 @@ def login(request):
         return redirect(request, '/index/')
 
     except UnableToAuthenticate:
-        return redirect(request, '/login/', error='Unable to authenticate user')
+        return redirect(request, '/login/', error='Invalid username or password')
 
 def logout(request):
 
@@ -1176,6 +1188,49 @@ def api_workload(request, workload_id, query):
 
     valid_endpoints = [ 'results', 'info', 'summary' ]
     return api_response({ 'error' : 'Valid /query/ endpoints are: [ %s ]' % (', '.join(valid_endpoints)) })
+
+# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+#                             GPUNNUE STATUS VIEW                            #
+# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+
+def gpunnue(request):
+
+    cfg = dict(OPENBENCH_CONFIG.get('gpunnue', {}) or {})
+    http_url = os.environ.get('GPUNNUE_HTTP_URL') or cfg.get('http_url') or 'http://127.0.0.1:8082'
+
+    import urllib.request
+
+    coordinator = None
+    coordinator_error = None
+    try:
+        with urllib.request.urlopen(http_url.rstrip('/') + '/api/v1/status', timeout=1.2) as response:
+            coordinator = json.loads(response.read().decode('utf-8'))
+    except Exception as exc:
+        coordinator_error = str(exc)
+
+    binpacks = list(GpunnueBinpack.objects.all().order_by('-updated')[:50])
+    rounds = list(GpunnueRound.objects.all().order_by('-id')[:50])
+    engine = cfg.get('engine', '8Chess')
+    networks = list(Network.objects.filter(engine=engine).order_by('-id')[:10])
+
+    active_workers = coordinator.get('active_workers', 0) if coordinator else 0
+    pending_proposal = coordinator.get('pending_proposal') if coordinator else None
+    latest_accepted = coordinator.get('latest_accepted') if coordinator else None
+
+    return render(request, 'gpunnue.html', {
+        'gpunnue_config' : cfg,
+        'gpunnue_http_url' : http_url,
+        'gpunnue_socket' : cfg.get('socket', '/tmp/gpunnue-ipc.sock'),
+        'coordinator' : coordinator,
+        'coordinator_error' : coordinator_error,
+        'binpacks' : binpacks,
+        'rounds' : rounds,
+        'networks' : networks,
+        'active_workers' : active_workers,
+        'pending_proposal' : pending_proposal,
+        'latest_accepted' : latest_accepted,
+        'engine_name' : engine,
+    })
 
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 #                                BUSINESS VIEWS                               #

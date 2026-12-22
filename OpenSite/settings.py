@@ -24,6 +24,11 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
+# Behind the Caddy reverse proxy and Cloudflare tunnel
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = ['https://8chess.dpdns.org']
+
 HTML_MINIFY   = True
 APPEND_SLASH  = True
 

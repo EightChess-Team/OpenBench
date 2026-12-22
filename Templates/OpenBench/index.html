@@ -12,6 +12,22 @@
 </style>
 {% endblock %}
 
+    {% if paging.page == 1 and '/user/' not in request.path and '/greens/' not in request.path %}
+    <section class="ob-intro">
+        <div class="ob-intro-copy">
+            <p class="ob-eyebrow">8Chess testing</p>
+            <h1>Test queue</h1>
+            <p>Run SPRT matches, fixed-game tests, SPSA tuning, and datagen across connected machines.</p>
+        </div>
+        <div class="ob-intro-actions">
+            <a class="ob-btn ob-btn-primary" href="/test/new/"><i class="fa-solid fa-plus"></i> Create Test</a>
+            <a class="ob-btn" href="/8chess/" target="_blank" rel="noopener">8Chess site <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+            <a class="ob-btn" href="https://github.com/EightChess-Team/8chess" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> Source</a>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if pending or active or completed %}
     <table class="test-list stripes hoverable">
 
         <!-- Only show Pending tests for the front page of the Index -->
@@ -45,14 +61,24 @@
         {% endif %}
 
         <!-- Tests which have already finished -->
-        <tr class="table-header"><th colspan='6'>Finished</th></tr>
-        {% for test in completed %}
-            <tr class="test-row">
-                {% include "OpenBench/Blocks/testsummary.html" %}
-            </tr>
-        {% endfor %}
+        {% if completed %}
+            <tr class="table-header"><th colspan='6'>Finished</th></tr>
+            {% for test in completed %}
+                <tr class="test-row">
+                    {% include "OpenBench/Blocks/testsummary.html" %}
+                </tr>
+            {% endfor %}
+        {% endif %}
 
     </table>
+    {% else %}
+        <section class="ob-empty">
+            <div class="ob-empty-mark"><i class="fa-solid fa-chess-knight"></i></div>
+            <h2>No tests to show</h2>
+            <p>Queued, active, and finished tests will appear here.</p>
+            <a class="ob-btn ob-btn-primary" href="/test/new/"><i class="fa-solid fa-plus"></i> Create Test</a>
+        </section>
+    {% endif %}
 
     {% include "OpenBench/Blocks/pagebrowser.html" %}
 

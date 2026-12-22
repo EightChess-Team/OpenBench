@@ -53,20 +53,24 @@ def create_workload(request, workload_type):
     assert workload_type in [ 'TEST', 'TUNE', 'DATAGEN' ]
 
     if not request.user.is_authenticated:
-        return OpenBench.views.redirect(request, '/login/', error='Only enabled users can create tests')
+        return OpenBench.views.redirect(request, '/login/', error='Please sign in to create tests')
 
     if not Profile.objects.get(user=request.user).enabled:
-        return OpenBench.views.redirect(request, '/login/', error='Only enabled users can create tests')
+        return OpenBench.views.redirect(request, '/login/', error='Your account has not been enabled. Contact an Administrator')
 
     if request.method == 'GET':
 
         engines    = EngineConfig.objects.filter(enabled=True).order_by('name')
         is_manager = OpenBench.views.has_manage_permissions(request)
+        profile    = Profile.objects.filter(user=request.user).first()
+        names      = [engine.name for engine in engines]
+        default_engine = profile.engine if profile and profile.engine in names else (names[0] if names else '')
 
         data = {
             'networks' : list(Network.objects.all().values()),
             'books'    : Book.objects.filter(enabled=True).order_by('name'),
             'engines'  : engines,
+            'default_engine' : default_engine,
 
             # Every ISA and Microarch a Client can report, for the regex selectors
             'isa_names'   : Client.isa_detector.ISA_NAMES,

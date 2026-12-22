@@ -6,17 +6,15 @@
 
     <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="theme-color" content="#f4f1e9">
 
-        <link rel="icon" type="image/svg+xml" href="{% static 'logo.svg' %}?{{ static_version }}">
+        <link rel="icon" type="image/svg+xml" href="{% static '8chess.svg' %}?{{ static_version }}">
         <link rel="stylesheet" href="{% static 'style.css' %}?{{ static_version }}">
         <link rel="stylesheet" href="{% static 'base.css' %}?{{ static_version }}">
         <link rel="stylesheet" href="{% static 'form.css' %}?{{ static_version }}">
         <link rel="stylesheet" href="{% static 'paging.css' %}?{{ static_version }}">
-
-        <link href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.0/css/all.min.css' rel='stylesheet'>
-
-        <link rel="preconnect" href="https://fonts.gstatic.com">
-        <link href="https://fonts.googleapis.com/css2?family=Courier+Prime&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="{% static 'modern.css' %}?{{ static_version }}">
+        <link rel="stylesheet" href="{% static 'fontawesome/all.min.css' %}?{{ static_version }}">
 
         <title>{% block title %}OpenBench{% endblock %}</title>
 
@@ -113,29 +111,35 @@
         </script>
     </head>
 
-    <body>
-
+    <body class="ob-app">
         <div id="sidebar">
+            <a class="ob-brand" href="/">
+                <img src="{% static '8chess.svg' %}" alt="" width="36" height="36">
+                <span class="ob-brand-text">
+                    <strong>OpenBench</strong>
+                    <small>8Chess testing</small>
+                </span>
+            </a>
 
             <ul>
-                <li class="header">Admin</li>
+                <li class="header">{% if user.is_authenticated %}{{ user.username }}{% else %}Account{% endif %}</li>
                 {% if user.is_authenticated %}
-                    <li><a href="/logout/"><i class="fa-solid fa-right-from-bracket fa-fw"></i> Logout</a></li>
                     <li><a href="/profile/"><i class="fa-solid fa-user fa-fw"></i> Profile</a></li>
+                    <li><a href="/logout/"><i class="fa-solid fa-right-from-bracket fa-fw"></i> Logout</a></li>
                 {% else %}
-                    <li><a href="/login"><i class="fa-solid fa-right-to-bracket fa-fw"></i> Login</a></li>
-                    <li><a href="/register"><i class="fa-solid fa-registered fa-fw"></i> Register</a></li>
+                    <li><a href="/login/"><i class="fa-solid fa-right-to-bracket fa-fw"></i> Login</a></li>
+                    <li><a href="/register/"><i class="fa-solid fa-user-plus fa-fw"></i> Register</a></li>
                 {% endif %}
-                <li><a href="/manage"><i class="fa-solid fa-sliders fa-fw"></i> Manage</a></li>
+                <li><a href="/manage/"><i class="fa-solid fa-sliders fa-fw"></i> Manage</a></li>
             </ul>
 
             <hr>
 
             <ul>
                 <li class="header">Tests</li>
-                <li><a href="/index"><i class="fa-solid fa-house fa-fw"></i> Index</a></li>
-                <li><a href="/greens"><i class="fa-solid fa-heart fa-fw"></i> Greens</a></li>
-                <li><a href="/search"><i class="fa-solid fa-magnifying-glass fa-fw"></i> Search</a></li>
+                <li><a href="/index/"><i class="fa-solid fa-house fa-fw"></i> Index</a></li>
+                <li><a href="/greens/"><i class="fa-solid fa-heart fa-fw"></i> Greens</a></li>
+                <li><a href="/search/"><i class="fa-solid fa-magnifying-glass fa-fw"></i> Search</a></li>
             </ul>
 
             <hr>
@@ -145,18 +149,19 @@
                 <li><a href="/test/new/"><i class="fa-solid fa-plus fa-fw"></i> Create Test</a></li>
                 <li><a href="/tune/new/"><i class="fa-solid fa-vial fa-fw"></i> Create Tune</a></li>
                 <li><a href="/datagen/new/"><i class="fa-solid fa-database fa-fw"></i> Create Datagen</a></li>
-                <li><a href="/newNetwork"><i class="fa-solid fa-upload fa-fw"></i> Upload Net</a></li>
+                <li><a href="/newNetwork/"><i class="fa-solid fa-upload fa-fw"></i> Upload Net</a></li>
             </ul>
 
             <hr>
 
             <ul>
                 <li class="header">Info</li>
-                <li><a href="/users"><i class="fa-solid fa-users fa-fw"></i> Users</a></li>
-                <li><a href="/events"><i class="fa-solid fa-circle-exclamation fa-fw"></i> Events</a></li>
-                <li><a href="/errors"><i class="fa-solid fa-exclamation-triangle fa-fw"></i> Errors</a></li>
-                <li><a href="/machines"><i class="fa-solid fa-microchip fa-fw"></i> Machines</a></li>
-                <li><a href="/networks"><i class="fa-solid fa-circle-nodes fa-fw"></i> Networks</a></li>
+                <li><a href="/users/"><i class="fa-solid fa-users fa-fw"></i> Users</a></li>
+                <li><a href="/events/"><i class="fa-solid fa-circle-info fa-fw"></i> Events</a></li>
+                <li><a href="/errors/"><i class="fa-solid fa-triangle-exclamation fa-fw"></i> Errors</a></li>
+                <li><a href="/machines/"><i class="fa-solid fa-microchip fa-fw"></i> Machines</a></li>
+                <li><a href="/networks/"><i class="fa-solid fa-circle-nodes fa-fw"></i> Networks</a></li>
+                <li><a href="/gpunnue/"><i class="fa-solid fa-network-wired fa-fw"></i> GPUNNUE</a></li>
             </ul>
 
             <hr>
@@ -183,12 +188,16 @@
         <div id="content-parent">
             <div id="content" class="pb-5">
                 <div id="content-header">
-                    <button id="sidebar-toggle" onclick="toggle_sidebar()">
+                    <button id="sidebar-toggle" type="button" aria-label="Open navigation" onclick="toggle_sidebar()">
                         <i class="fa-solid fa-bars fa-fw"></i>
                     </button>
                     <h2>
-                        <a class="site-title" href="/">OpenBench&nbsp;Testing&nbsp;Framework</a>
+                        <a class="site-title" href="/">OpenBench</a>
                     </h2>
+                    <span class="ob-header-sub">8Chess testing</span>
+                    <a class="ob-header-link" href="/8chess/" target="_blank" rel="noopener">
+                        8Chess <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </a>
                 </div>
 
                 {% if request.session.error_message %}
@@ -213,5 +222,7 @@
                 {% endblock %}
             </div>
         </div>
+
+        <script src="{% static 'modern.js' %}?{{ static_version }}" defer></script>
     </body>
 </html>
