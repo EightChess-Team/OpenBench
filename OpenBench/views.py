@@ -532,6 +532,72 @@ def new_workload(request, workload_type):
 
     return create_workload(request, workload_type.upper())
 
+# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+#                        USERS & PERMISSIONS DASHBOARD                         #
+# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+
+def manage_users(request):
+
+    if not request.user.is_authenticated:
+        return redirect(request, '/login/')
+
+    if not has_manage_permissions(request):
+        return redirect(request, '/manage/', error='You may not manage users')
+
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        user = User.objects.filter(username=username).first()
+        if user is None:
+            return redirect(request, '/manage/users/', error='No such user exists')
+
+        profile, _ = Profile.objects.get_or_create(user=user)
+        action = request.POST.get('action', 'save').strip().lower()
+
+        if action == 'approve':
+            if not profile.enabled:
+                profile.enabled = True
+                profile.save(update_fields=['enabled', 'updated'])
+            return redirect(request, '/manage/users/', status='Approved %s' % user.username)
+
+        if action != 'save':
+            return redirect(request, '/manage/users/', error='Unknown user action')
+
+        was_superuser = profile.superuser
+        profile.enabled = request.POST.get('enabled') == 'on'
+        profile.approver = request.POST.get('approver') == 'on'
+        profile.superuser = request.POST.get('superuser') == 'on'
+
+        if user == request.user and was_superuser and not profile.superuser:
+            return redirect(request, '/manage/users/', error='You cannot remove your own manager access')
+
+        profile.save(update_fields=['enabled', 'approver', 'superuser', 'updated'])
+        return redirect(request, '/manage/users/', status='Updated permissions for %s' % user.username)
+
+    from datetime import timedelta
+
+    profiles = list(Profile.objects.select_related('user').all())
+    cutoff = timezone.now() - timedelta(days=1)
+    pending = [p for p in profiles if not p.enabled]
+    recent = [p for p in profiles if p.user.last_login and p.user.last_login >= cutoff]
+    profiles.sort(
+        key=lambda p: (
+            p.enabled,
+            -(p.user.last_login.timestamp() if p.user.last_login else 0.0),
+            -p.user.id,
+        )
+    )
+
+    data = {
+        'profiles'        : profiles,
+        'pending_count'   : len(pending),
+        'approved_count'  : len(profiles) - len(pending),
+        'recent_count'    : len(recent),
+        'manager_count'   : sum(1 for p in profiles if p.superuser),
+        'approver_count'  : sum(1 for p in profiles if p.approver),
+        'can_manage'      : True,
+    }
+    return render(request, 'manage_users.html', data)
+
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 #                          NETWORK MANAGEMENT VIEWS                           #
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #

@@ -1,0 +1,132 @@
+{% extends "OpenBench/manage.html" %}
+
+{% block content %}
+    {{ block.super }}
+
+    <section class="mu-intro">
+        <div>
+            <p class="ob-eyebrow">OpenBench administration</p>
+            <h2>Users &amp; access dashboard</h2>
+            <p>See who joined, who has logged in recently, and what each account is allowed to do.</p>
+        </div>
+        <a class="ob-btn" href="/users/"><i class="fa-solid fa-users"></i> Public users list</a>
+    </section>
+
+    <section class="mu-stat-grid">
+        <div class="mu-stat">
+            <span>Total users</span>
+            <strong>{{ profiles|length }}</strong>
+            <small>registered accounts</small>
+        </div>
+        <div class="mu-stat mu-stat-approved">
+            <span>Approved</span>
+            <strong>{{ approved_count }}</strong>
+            <small>enabled accounts</small>
+        </div>
+        <div class="mu-stat mu-stat-pending">
+            <span>Awaiting approval</span>
+            <strong>{{ pending_count }}</strong>
+            <small>pending users</small>
+        </div>
+        <div class="mu-stat mu-stat-recent">
+            <span>Seen in 24h</span>
+            <strong>{{ recent_count }}</strong>
+            <small>recent logins</small>
+        </div>
+        <div class="mu-stat">
+            <span>Manage access</span>
+            <strong>{{ manager_count }}</strong>
+            <small>{{ approver_count }} approver{{ approver_count|pluralize }}</small>
+        </div>
+    </section>
+
+    {% if pending_count %}
+        <div class="mu-pending-banner">
+            <div>
+                <strong>{{ pending_count }} account{{ pending_count|pluralize }} waiting for approval</strong>
+                <small>Pending accounts can log in, but cannot create workloads until approved.</small>
+            </div>
+            <div class="mu-approve-row">
+                {% for profile in profiles %}
+                    {% if not profile.enabled %}
+                        <form method="POST" action="/manage/users/">
+                            {% csrf_token %}
+                            <input type="hidden" name="username" value="{{ profile.user.username }}">
+                            <input type="hidden" name="action" value="approve">
+                            <button class="mu-approve-btn" type="submit">
+                                <i class="fa-solid fa-check"></i> Approve {{ profile.user.username }}
+                            </button>
+                        </form>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="mu-table-wrap">
+        <table class="mu-table hoverable">
+            <tr class="table-header">
+                <th>Who came</th>
+                <th>Joined / last login</th>
+                <th>Contributions</th>
+                <th>Permissions</th>
+            </tr>
+            {% for profile in profiles %}
+                <tr>
+                    <td>
+                        <div class="mu-user">
+                            <span class="mu-avatar">{{ profile.user.username|slice:":1" }}</span>
+                            <div>
+                                <strong>
+                                    {{ profile.user.username }}
+                                    {% if profile.user == request.user %}<span class="mu-self-tag">you</span>{% endif %}
+                                </strong>
+                                <small>{{ profile.user.email|default:"no email" }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="mu-time">
+                        <strong>Joined</strong> {{ profile.user.date_joined|date:"Y-m-d H:i" }}<br>
+                        <strong>Last login</strong>
+                        {% if profile.user.last_login %}
+                            {{ profile.user.last_login|date:"Y-m-d H:i" }}
+                        {% else %}
+                            never
+                        {% endif %}
+                    </td>
+                    <td class="mu-contrib">
+                        <strong>{{ profile.tests }}</strong> tests<br>
+                        <strong>{{ profile.games }}</strong> games<br>
+                        {{ profile.engine|default:"no engine" }}
+                    </td>
+                    <td>
+                        <form method="POST" action="/manage/users/" class="mu-perms-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="username" value="{{ profile.user.username }}">
+                            <input type="hidden" name="action" value="save">
+                            <label class="mu-perm{% if profile.enabled %} is-on{% endif %}">
+                                <input type="checkbox" name="enabled"{% if profile.enabled %} checked{% endif %}>
+                                Approved
+                            </label>
+                            <label class="mu-perm{% if profile.approver %} is-on{% endif %}">
+                                <input type="checkbox" name="approver"{% if profile.approver %} checked{% endif %}>
+                                Approver
+                            </label>
+                            <label class="mu-perm{% if profile.superuser %} is-on{% endif %}">
+                                <input type="checkbox" name="superuser"{% if profile.superuser %} checked{% endif %}>
+                                Manager
+                            </label>
+                            <button class="mu-save-btn" type="submit">Save</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="4">
+                        <p class="gp-empty">No users have registered yet.</p>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
+{% endblock %}

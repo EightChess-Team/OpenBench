@@ -6,6 +6,7 @@
     <div class="anchor-container mb-4">
         <a class="anchorbutton btn-start{% if "/manage/books" in request.path %} btn-active{% endif %}" href="/manage/books/">Books</a>
         <a class="anchorbutton btn-start{% if "/manage/engines" in request.path %} btn-active{% endif %}" href="/manage/engines/">Engines</a>
+        <a class="anchorbutton btn-start{% if "/manage/users" in request.path %} btn-active{% endif %}" href="/manage/users/">Users &amp; Access</a>
     </div>
 
     {% block manage %}

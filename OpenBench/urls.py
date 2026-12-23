@@ -69,6 +69,9 @@ urlpatterns = [
     path(r'manage/engines/<str:name>/', views.manage_engines),
     path(r'manage/engines/<str:name>/<str:action>/', views.manage_engines),
 
+    # Users and access management dashboard
+    path(r'manage/users/', views.manage_users),
+
     # Links for interacting with OpenBench via scripting
     path(r'scripts/', views.scripts),
 
